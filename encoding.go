@@ -116,6 +116,10 @@ func (r *DefaultCodecRegistry) init() {
 //
 // Format is case-insensitive.
 func (r *DefaultCodecRegistry) RegisterCodec(format string, codec Codec) error {
+	if codec == nil {
+		return errors.New("codec cannot be nil")
+	}
+
 	r.init()
 
 	r.mu.Lock()
