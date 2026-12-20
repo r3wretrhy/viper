@@ -65,6 +65,11 @@ func (e FileNotFoundError) Error() string {
 	return fmt.Sprintf("file not found: %s", e.path)
 }
 
+// Unwrap returns the wrapped error.
+func (e FileNotFoundError) Unwrap() error {
+	return e.err
+}
+
 // ConfigFileAlreadyExistsError denotes failure to write new configuration file.
 type ConfigFileAlreadyExistsError string
 
@@ -81,6 +86,11 @@ type ConfigMarshalError struct {
 // Error returns the formatted configuration error.
 func (e ConfigMarshalError) Error() string {
 	return fmt.Sprintf("While marshaling config: %s", e.err.Error())
+}
+
+// Unwrap returns the wrapped error.
+func (e ConfigMarshalError) Unwrap() error {
+	return e.err
 }
 
 // UnsupportedConfigError denotes encountering an unsupported
