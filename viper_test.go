@@ -1435,6 +1435,11 @@ func TestSizeInBytes(t *testing.T) {
 	input := map[string]uint{
 		"":               0,
 		"b":              0,
+		"kb":             0,
+		"5b":             5,
+		"5B":             5,
+		"9b":             9,
+		"12b":            12,
 		"12 bytes":       0,
 		"200000000000gb": 0,
 		"12 b":           12,
