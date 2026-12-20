@@ -2,6 +2,7 @@ package viper
 
 import (
 	"testing"
+	"time"
 
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
@@ -62,4 +63,25 @@ func TestBindFlagValue(t *testing.T) {
 	flag.Changed = true // hack for pflag usage
 
 	assert.Equal(t, "testing_mutate", Get("testvalue"))
+}
+
+func TestDurationSliceFlag(t *testing.T) {
+	fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	fs.DurationSlice("durs", []time.Duration{}, "durations")
+
+	v := New()
+	require.NoError(t, v.BindPFlags(fs))
+
+	// Default empty durationSlice should return an empty non-nil slice, matching other slice flag types.
+	assert.Equal(t, []time.Duration{}, v.Get("durs"))
+
+	// Changed empty durationSlice (e.g. cleared via SliceValue.Replace) should also return an empty non-nil slice.
+	f := fs.Lookup("durs")
+	require.NoError(t, f.Value.(pflag.SliceValue).Replace([]string{}))
+	f.Changed = true
+	assert.Equal(t, []time.Duration{}, v.Get("durs"))
+
+	// Non-empty durationSlice values continue to parse properly.
+	require.NoError(t, fs.Parse([]string{"--durs=1s,2m"}))
+	assert.Equal(t, []time.Duration{time.Second, 2 * time.Minute}, v.Get("durs"))
 }
