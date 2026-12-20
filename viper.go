@@ -641,6 +641,32 @@ func (v *Viper) isPathShadowedInFlatMap(path []string, mi any) string {
 	return ""
 }
 
+// isPathShadowedInBoundEnv makes sure the given path is not shadowed by a
+// BindEnv binding whose environment variable is currently set.
+// e.g., if "foo.bar" is bound and that variable is set, it shadows
+// "foo.bar.baz" in a lower-priority source.
+// Unset bindings do not shadow.
+//
+// v.env is a map[string][]string, so this cannot go through
+// isPathShadowedInFlatMap, which only accepts map[string]string and
+// map[string]FlagValue.
+func (v *Viper) isPathShadowedInBoundEnv(path []string) string {
+	var parentKey string
+	for i := 1; i < len(path); i++ {
+		parentKey = strings.Join(path[0:i], v.keyDelim)
+		envkeys, ok := v.env[parentKey]
+		if !ok {
+			continue
+		}
+		for _, envkey := range envkeys {
+			if _, set := v.getEnv(envkey); set {
+				return parentKey
+			}
+		}
+	}
+	return ""
+}
+
 // isPathShadowedInAutoEnv makes sure the given path is not shadowed somewhere
 // in the environment, when automatic env is on.
 // e.g., if "foo.bar" has a value in the environment, it “shadows”
@@ -1288,7 +1314,7 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 			}
 		}
 	}
-	if nested && v.isPathShadowedInFlatMap(path, v.env) != "" {
+	if nested && v.isPathShadowedInBoundEnv(path) != "" {
 		return nil
 	}
 

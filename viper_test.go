@@ -2675,6 +2675,75 @@ func TestFlagShadow(t *testing.T) {
 	assert.Equal(t, "", v.GetString("foo.bar1.bar2"))
 }
 
+func TestBoundEnvShadowsNestedKeys(t *testing.T) {
+	t.Run("set env shadows nested default and config", func(t *testing.T) {
+		v := New()
+		v.SetDefault("foo.bar1.bar2", "default")
+		v.SetConfigType("yaml")
+		require.NoError(t, v.ReadConfig(strings.NewReader("foo:\n  bar1:\n    bar2: fromfile\n  other: keep\n")))
+		require.NoError(t, v.BindEnv("foo.bar1", "FOO_BAR1"))
+
+		// A binding whose variable is unset must not hide nested values.
+		assert.Equal(t, "fromfile", v.GetString("foo.bar1.bar2"))
+
+		t.Setenv("FOO_BAR1", "shadowed")
+
+		assert.Equal(t, "shadowed", v.GetString("foo.bar1"))
+		assert.Equal(t, "", v.GetString("foo.bar1.bar2"))
+		assert.Nil(t, v.Get("foo.bar1.bar2"))
+		assert.False(t, v.IsSet("foo.bar1.bar2"))
+		// A sibling of the bound key is not shadowed.
+		assert.Equal(t, "keep", v.GetString("foo.other"))
+	})
+
+	t.Run("empty env does not shadow unless allowed", func(t *testing.T) {
+		v := New()
+		v.SetDefault("foo.bar", "default")
+		require.NoError(t, v.BindEnv("foo", "FOO"))
+		t.Setenv("FOO", "")
+
+		assert.Equal(t, "default", v.GetString("foo.bar"))
+
+		v.AllowEmptyEnv(true)
+		assert.Equal(t, "", v.GetString("foo"))
+		assert.Equal(t, "", v.GetString("foo.bar"))
+		assert.False(t, v.IsSet("foo.bar"))
+	})
+
+	t.Run("earlier bound name wins and still shadows", func(t *testing.T) {
+		v := New()
+		v.SetDefault("foo.bar", "default")
+		require.NoError(t, v.BindEnv("foo", "FOO_NEW", "FOO_OLD"))
+		t.Setenv("FOO_OLD", "old")
+
+		assert.Equal(t, "old", v.GetString("foo"))
+		assert.Equal(t, "", v.GetString("foo.bar"))
+	})
+
+	t.Run("more specific env is not shadowed by parent", func(t *testing.T) {
+		v := New()
+		v.SetDefault("foo.bar", "default")
+		require.NoError(t, v.BindEnv("foo", "FOO"))
+		require.NoError(t, v.BindEnv("foo.bar", "FOO_BAR"))
+		t.Setenv("FOO", "parent")
+		t.Setenv("FOO_BAR", "child")
+
+		assert.Equal(t, "parent", v.GetString("foo"))
+		assert.Equal(t, "child", v.GetString("foo.bar"))
+	})
+
+	t.Run("prefix is applied to the bound name", func(t *testing.T) {
+		v := New()
+		v.SetEnvPrefix("app")
+		v.SetDefault("foo.bar", "default")
+		require.NoError(t, v.BindEnv("foo"))
+		t.Setenv("APP_FOO", "shadowed")
+
+		assert.Equal(t, "shadowed", v.GetString("foo"))
+		assert.Equal(t, "", v.GetString("foo.bar"))
+	})
+}
+
 func BenchmarkGetBool(b *testing.B) {
 	key := "BenchmarkGetBool"
 	v = New()
