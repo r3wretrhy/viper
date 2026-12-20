@@ -2718,3 +2718,39 @@ func skipWindows(t *testing.T) {
 		t.Skip("Skip test on Windows")
 	}
 }
+
+func TestChainedAliasMovesExistingValuesToRealKey(t *testing.T) {
+	t.Run("override value", func(t *testing.T) {
+		v := New()
+		v.Set("old", "override-val")
+		v.RegisterAlias("mid", "final")
+		v.RegisterAlias("old", "mid")
+
+		assert.Equal(t, "override-val", v.GetString("old"))
+		assert.Equal(t, "override-val", v.GetString("mid"))
+		assert.Equal(t, "override-val", v.GetString("final"))
+	})
+
+	t.Run("default value", func(t *testing.T) {
+		v := New()
+		v.SetDefault("old", "default-val")
+		v.RegisterAlias("mid", "final")
+		v.RegisterAlias("old", "mid")
+
+		assert.Equal(t, "default-val", v.GetString("old"))
+		assert.Equal(t, "default-val", v.GetString("mid"))
+		assert.Equal(t, "default-val", v.GetString("final"))
+	})
+
+	t.Run("config value", func(t *testing.T) {
+		v := New()
+		v.SetConfigType("yaml")
+		require.NoError(t, v.ReadConfig(bytes.NewBufferString("old: config-val\n")))
+		v.RegisterAlias("mid", "final")
+		v.RegisterAlias("old", "mid")
+
+		assert.Equal(t, "config-val", v.GetString("old"))
+		assert.Equal(t, "config-val", v.GetString("mid"))
+		assert.Equal(t, "config-val", v.GetString("final"))
+	})
+}

@@ -1475,7 +1475,8 @@ func (v *Viper) RegisterAlias(alias, key string) {
 
 func (v *Viper) registerAlias(alias, key string) {
 	alias = strings.ToLower(alias)
-	if alias != key && alias != v.realKey(key) {
+	realKey := v.realKey(key)
+	if alias != key && alias != realKey {
 		_, exists := v.aliases[alias]
 
 		if !exists {
@@ -1484,24 +1485,24 @@ func (v *Viper) registerAlias(alias, key string) {
 			// name, so move the config value to the new realkey.
 			if val, ok := v.config[alias]; ok {
 				delete(v.config, alias)
-				v.config[key] = val
+				v.config[realKey] = val
 			}
 			if val, ok := v.kvstore[alias]; ok {
 				delete(v.kvstore, alias)
-				v.kvstore[key] = val
+				v.kvstore[realKey] = val
 			}
 			if val, ok := v.defaults[alias]; ok {
 				delete(v.defaults, alias)
-				v.defaults[key] = val
+				v.defaults[realKey] = val
 			}
 			if val, ok := v.override[alias]; ok {
 				delete(v.override, alias)
-				v.override[key] = val
+				v.override[realKey] = val
 			}
 			v.aliases[alias] = key
 		}
 	} else {
-		v.logger.Warn("creating circular reference alias", "alias", alias, "key", key, "real_key", v.realKey(key))
+		v.logger.Warn("creating circular reference alias", "alias", alias, "key", key, "real_key", realKey)
 	}
 }
 
